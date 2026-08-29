@@ -12,13 +12,18 @@ import { useMediaSession } from '../features/driver-mode/useMediaSession'
  * "Future — Realtime Presence"). This is a frontend-only, per-session
  * placeholder for the current 10-user review experiment: a small
  * deterministic-random base (18-30) is generated once per browser session
- * and multiplied by 10 (the experiment's reviewer count), then held stable
- * for the rest of the session — it never claims to count real concurrent
- * visitors, and must never be wired to any actual presence signal without
- * updating this comment and the UI copy together.
+ * and multiplied by 10 (the experiment's reviewer count). From that base,
+ * the displayed number wobbles by a few (up to ONLINE_WOBBLE_RANGE) on a
+ * randomized cadence (see useOnlineEstimate) purely for visual realism —
+ * it never claims to count real concurrent visitors, and must never be
+ * wired to any actual presence signal without updating this comment and
+ * the UI copy together.
  */
 const ONLINE_COUNT_MULTIPLIER = 10
 const ONLINE_COUNT_SESSION_KEY = 'raasta-fm:driver-mode:online-estimate-base'
+const ONLINE_WOBBLE_MIN_MS = 10_000
+const ONLINE_WOBBLE_MAX_MS = 30_000
+const ONLINE_WOBBLE_RANGE = 3 * ONLINE_COUNT_MULTIPLIER
 
 function getSessionOnlineEstimate(): number {
   if (typeof window === 'undefined') return 24 * ONLINE_COUNT_MULTIPLIER
@@ -35,6 +40,37 @@ function getSessionOnlineEstimate(): number {
   } catch {
     return 24 * ONLINE_COUNT_MULTIPLIER
   }
+}
+
+/**
+ * Wobbles the online estimate around its session base every 10-30 seconds
+ * — a fresh random delay is picked before each update (recursive
+ * setTimeout, not setInterval), so the cadence never settles into a fixed
+ * period. Small, bounded drift only (±ONLINE_WOBBLE_RANGE); the session
+ * base itself never changes, so a page reload still shows the same
+ * neighborhood of numbers.
+ */
+function useOnlineEstimate(): number {
+  const [estimate, setEstimate] = useState(getSessionOnlineEstimate)
+
+  useEffect(() => {
+    let timeoutId: number
+
+    const scheduleNext = () => {
+      const delay = ONLINE_WOBBLE_MIN_MS + Math.random() * (ONLINE_WOBBLE_MAX_MS - ONLINE_WOBBLE_MIN_MS)
+      timeoutId = window.setTimeout(() => {
+        const base = getSessionOnlineEstimate()
+        const wobble = Math.floor(Math.random() * (ONLINE_WOBBLE_RANGE * 2 + 1)) - ONLINE_WOBBLE_RANGE
+        setEstimate(Math.max(1, base + wobble))
+        scheduleNext()
+      }, delay)
+    }
+
+    scheduleNext()
+    return () => window.clearTimeout(timeoutId)
+  }, [])
+
+  return estimate
 }
 
 function useClock() {
@@ -81,7 +117,7 @@ export default function DriverMode() {
   const player = useExperimentalYouTubePlayer(containerRef)
   const [thumbnailFailed, setThumbnailFailed] = useState(false)
   const previousTrackIdRef = useRef<string | null>(null)
-  const [onlineEstimate] = useState(getSessionOnlineEstimate)
+  const onlineEstimate = useOnlineEstimate()
 
   if (player.currentTrack?.id !== previousTrackIdRef.current) {
     previousTrackIdRef.current = player.currentTrack?.id ?? null
