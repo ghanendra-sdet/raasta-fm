@@ -2,7 +2,14 @@
 
 **Bas Chalao, Gaane Suno.** _(working tagline — may change)_
 
-**🎧 Try it live:** https://ghanendra-sdet.github.io/raasta-fm/
+<p align="center">
+  <img src="docs/assets/preview.png" alt="Raasta FM Driver Mode preview" width="720">
+</p>
+
+<p align="center">
+  🎧 Try it live: <a href="https://ghanendra-sdet.github.io/raasta-fm/">https://ghanendra-sdet.github.io/raasta-fm/</a>
+</p>
+
 — opens directly into Driver Mode, the current review experience. Have a
 listen, and if you've got a minute, a rating or a note on what worked (or
 didn't) is genuinely useful at this stage — see
